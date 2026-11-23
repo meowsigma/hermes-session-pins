@@ -165,6 +165,12 @@ export default function register(sdk) {
     return db === null || authority === null ? null : `${db}/${authority}`;
   };
   const cache = inventoryCache(home, { stamp: () => stamp() });
+  // Presentation memory only: one registration/window, never persisted to disk.
+  let remembered = { all: false, id: null };
+  const remember = state => {
+    remembered = { all: state.all, id: selected(state)?.id ?? remembered.id };
+  };
+  const rememberedIndex = (state, id) => Math.max(0, matches(state).findIndex(row => row.id === id));
   const qualification = (refresh = false) => !validHome || authorityStamp() === null ? { status: 'unsupported' } :
     qualifyInventory(fastInventory(home, plugin, registeredBytes), home, profile, { refresh });
 
@@ -217,7 +223,9 @@ export default function register(sdk) {
           });
           land(state.token, s => {
             if (cacheable) cache.store(rows, before);
-            return { ...s, rows, loading: false, error: '', index: Math.min(s.index, Math.max(0, matches({ ...s, rows }).length - 1)) };
+            const loaded = { ...s, rows, loading: false, error: '', restoreId: null };
+            return { ...loaded, index: s.restoreId ? rememberedIndex(loaded, s.restoreId) :
+              Math.min(s.index, Math.max(0, matches(loaded).length - 1)) };
           });
         } catch (err) { land(state.token, s => ({ ...s, rows: [], index: 0, loading: false, error: clean(err.message) })); }
       });
@@ -240,6 +248,7 @@ export default function register(sdk) {
     const args = executable === 'xclip' ? ['-selection', 'clipboard'] : [];
     try {
       execFileSync(executable, args, { input: command, timeout: 1500, stdio: ['pipe', 'ignore', 'ignore'] });
+      remember(state);
       return null;
     } catch {
       return { ...state, error: 'Clipboard unavailable. Check your clipboard utility; Esc closes without a change.' };
@@ -297,30 +306,33 @@ export default function register(sdk) {
       const cached = validHome ? cache.read() : null;
       const error = !validHome ? 'This profile home cannot round-trip safely.' : bypass() ? 'Session Pins is unavailable with user configuration disabled.' :
         qualification().status === 'refused' ? 'Runtime version check failed. Resolve it, then Ctrl+R to retry.' : '';
-      return { token: randomUUID(), home, rows: error ? [] : cached ?? [], query: ['all', 'find', 'list', 'manage'].includes(input) ? '' : input,
-        all: ['all', 'find'].includes(input), index: 0, loading: !error && cached === null, busy: false, error };
+      const state = { token: randomUUID(), home, rows: error ? [] : cached ?? [], query: ['all', 'find', 'list', 'manage'].includes(input) ? '' : input,
+        all: input ? ['all', 'find'].includes(input) : remembered.all, index: 0, loading: !error && cached === null, busy: false, error,
+        restoreId: !input && !error && cached === null ? remembered.id : null };
+      if (!input && cached && !error) state.index = rememberedIndex(state, remembered.id);
+      return state;
     },
     reduce: (state, { ch, key }) => {
-      if (key.escape || sdk.isCtrl(key, ch, 'c')) { cancel(state.token); return null; }
+      if (key.escape || sdk.isCtrl(key, ch, 'c')) { remember(state); cancel(state.token); return null; }
       if (!validHome || state.home !== home) return { ...state, rows: [], index: 0, loading: false, error: 'This profile home cannot round-trip safely. Close and reopen the picker.' };
       if (bypass()) { cancel(state.token); return { ...state, rows: [], index: 0, loading: false, error: 'Session Pins is unavailable with user configuration disabled.' }; }
       if (state.busy) return state;
-      if (sdk.isCtrl(key, ch, 'r')) { load(state, true); return { ...state, rows: [], index: 0, loading: true, error: '' }; }
+      if (sdk.isCtrl(key, ch, 'r')) { load(state, true); return { ...state, rows: [], index: 0, restoreId: null, loading: true, error: '' }; }
       if (qualification().status === 'refused') return { ...state, rows: [], index: 0, loading: false, error: 'Runtime version check failed. Resolve it, then Ctrl+R to retry.' };
       if (key.tab || key.leftArrow || key.rightArrow) return {
-        ...state, all: key.leftArrow ? false : key.rightArrow ? true : !state.all, index: 0, error: '',
+        ...state, all: key.leftArrow ? false : key.rightArrow ? true : !state.all, index: 0, restoreId: null, error: '',
       };
-      if (sdk.isCtrl(key, ch, 'u')) return { ...state, query: '', index: 0, error: '' };
-      if (key.backspace || key.delete) return { ...state, query: Array.from(state.query).slice(0, -1).join(''), index: 0, error: '' };
-      if (key.upArrow) return { ...state, index: Math.max(0, state.index - 1) };
-      if (key.downArrow) return { ...state, index: Math.min(Math.max(0, matches(state).length - 1), state.index + 1) };
-      if (key.pageUp) return { ...state, index: Math.max(0, state.index - 8) };
-      if (key.pageDown) return { ...state, index: Math.min(Math.max(0, matches(state).length - 1), state.index + 8) };
+      if (sdk.isCtrl(key, ch, 'u')) return { ...state, query: '', index: 0, restoreId: null, error: '' };
+      if (key.backspace || key.delete) return { ...state, query: Array.from(state.query).slice(0, -1).join(''), index: 0, restoreId: null, error: '' };
+      if (key.upArrow) return { ...state, index: Math.max(0, state.index - 1), restoreId: null };
+      if (key.downArrow) return { ...state, index: Math.min(Math.max(0, matches(state).length - 1), state.index + 1), restoreId: null };
+      if (key.pageUp) return { ...state, index: Math.max(0, state.index - 8), restoreId: null };
+      if (key.pageDown) return { ...state, index: Math.min(Math.max(0, matches(state).length - 1), state.index + 8), restoreId: null };
       if (!state.loading && selected(state)) {
         if (key.return) return copy(state, 'resume');
         if (sdk.isCtrl(key, ch, 'p')) return copy(state, selected(state).pinned ? 'unpin' : 'pin');
       }
-      if (ch && !key.ctrl && !key.meta && !/[\p{C}]/u.test(ch)) return { ...state, query: state.query + ch, index: 0, error: '' };
+      if (ch && !key.ctrl && !key.meta && !/[\p{C}]/u.test(ch)) return { ...state, query: state.query + ch, index: 0, restoreId: null, error: '' };
       return state;
     },
     render: props => h(LoadedView, props),

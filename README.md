@@ -38,7 +38,14 @@ A missing current chat or unavailable store reports an error, not “unpinned.�
 
 ### In-chat selector
 
-Starts on **Pinned**. **Tab** toggles Pinned / All visible chats;
+First open starts on **Pinned**. Reopening bare `/pins` remembers the last tab
+and selected chat, but clears the search. This is memory-only in the current
+Hermes window; restarting Hermes or reloading widgets resets it. If the selected
+chat is no longer visible in that tab, selection falls back to the first result.
+Explicit `/pins all`, `/pins find`, `/pins list`, `/pins manage` and search arguments
+retain their existing starting view rather than restoring the previous position.
+
+**Tab** toggles Pinned / All visible chats;
 **←** selects Pinned and **→** selects All visible chats.
 Type to search full stored titles and IDs.
 

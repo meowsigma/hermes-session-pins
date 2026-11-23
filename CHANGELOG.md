@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- Reopening bare `/pins` remembers the tab and selected session within the
+  current widget registration, while clearing the search. Widget reload or
+  Hermes restart resets that memory; no new state files are written.
+- Restore by exact session ID only after a valid current inventory. Missing,
+  hidden or no-longer-pinned selections fall back within the visible results.
+  New typing/navigation cancels pending restoration, and explicit launch
+  arguments retain their prior behavior.
+
 ## 0.4.2
 
 - Keep the chat background unchanged while the in-chat selector loads; use a
