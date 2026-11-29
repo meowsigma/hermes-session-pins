@@ -25,12 +25,13 @@ else:
         def __init__(self, db_path, read_only: bool = False):
             home = Path(db_path).parent
             if read_only:
-                self._context = _assembly.open_persistence_reader(home)
+                self._context = _assembly.open_persistence_reader(Path(db_path))
                 self._store = self._context.__enter__()
             else:
                 self._context = None
                 self._store = _assembly.open_persistence(_assembly.profile_scope(home=home), eager=True)
-            self._media = tempfile.mkdtemp(prefix="pins-test-media-")
+            self._media_dir = tempfile.TemporaryDirectory(prefix="pins-test-media-")
+            self._media = self._media_dir.name
 
         def close(self):
             if self._context is not None:
@@ -39,6 +40,7 @@ else:
             elif self._store is not None:
                 self._store.close()
             self._store = None
+            self._media_dir.cleanup()
 
         def __enter__(self):
             return self

@@ -30,6 +30,10 @@ class StorageUnsupported(RuntimeError):
     """This Hermes build exposes no session-storage surface Session Pins can use."""
 
 
+class StorageFailure(RuntimeError):
+    """The store exists but could not be read or written just now."""
+
+
 def _unsupported(missing: str) -> StorageUnsupported:
     return StorageUnsupported(
         "Session Pins can't use this Hermes version's session storage "
@@ -135,12 +139,20 @@ def open_sessions(home: Path, *, writable: bool = False):
     modern = _modern()
     if modern is not None:
         assembly, contracts = modern
-        if writable:
-            with assembly.open_persistence(assembly.profile_scope(home=home), eager=True) as store:
-                yield _Interface(store, contracts)
-        else:
-            with assembly.open_persistence_reader(home) as store:
-                yield _Interface(store, contracts)
+        from persistence import PersistenceError
+        try:
+            if writable:
+                with assembly.open_persistence(assembly.profile_scope(home=home), eager=True) as store:
+                    yield _Interface(store, contracts)
+            else:
+                # Name the database file: a home directory that is itself
+                # called ``state.db`` would otherwise be read as the file.
+                with assembly.open_persistence_reader(home / "state.db") as store:
+                    yield _Interface(store, contracts)
+        except PersistenceError as exc:
+            # Locks, unavailable or quarantined stores: show, don't crash.
+            raise StorageFailure(f"Hermes session storage is unavailable right now ({type(exc).__name__}). "
+                                 "Try again in a moment.") from exc
         return
     legacy = _legacy()
     if legacy is None:

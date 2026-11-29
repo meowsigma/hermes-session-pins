@@ -132,6 +132,36 @@ class StorageCompatTests(unittest.TestCase):
         with self.assertRaisesRegex(pins_storage.StorageUnsupported, "store.sessions.set_pinned"):
             pins_storage._Interface(store, contracts)
 
+    def test_storage_errors_become_command_messages_not_crashes(self):
+        try:
+            from persistence import StoreContention
+        except ImportError:
+            self.skipTest("this Hermes predates the storage interface")
+        import persistence_assembly
+
+        def contended(*args, **kwargs):
+            raise StoreContention("synthetic lock")
+        # Acquisition failure.
+        with patch.object(persistence_assembly, "open_persistence_reader", side_effect=contended), \
+                patch.dict("os.environ", {"HERMES_HOME": str(self.home)}):
+            message = pins.command_pins(None, "list", platform="cli")
+        self.assertIn("session storage is unavailable right now (StoreContention)", message)
+        # Repository failure inside an open handle.
+        with patch.object(pins_storage._Interface, "get", side_effect=contended), \
+                patch.dict("os.environ", {"HERMES_HOME": str(self.home)}):
+            message = pins.command_pin("status", session_id="chat", platform="tui")
+        self.assertIn("unavailable right now", message)
+
+    def test_home_directory_named_state_db_still_works(self):
+        home = self.home / "nested" / "state.db"
+        home.mkdir(parents=True)
+        with SessionDB(db_path=home / "state.db") as db:
+            db.create_session("odd-home", source="cli")
+            db.append_message("odd-home", "user", "synthetic")
+        row = pins.set_pin("odd-home", True, exact=True, home=home)
+        self.assertTrue(row["pinned"])
+        self.assertEqual(["odd-home"], [r["id"] for r in pins.session_rows(home=home)])
+
 
 if __name__ == "__main__":
     unittest.main()

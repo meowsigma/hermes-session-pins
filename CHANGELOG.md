@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.3
 
 - Fix "This Hermes build lacks session pins" on current Hermes. Hermes moved
   session storage behind its public storage interface (`persistence_assembly`)
