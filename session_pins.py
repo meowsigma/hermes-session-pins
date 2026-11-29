@@ -1,7 +1,7 @@
 """Small, local-only session pin manager for Hermes. No core patches or model calls."""
 from __future__ import annotations
 
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 import os
 import re
@@ -13,7 +13,11 @@ import sys
 import unicodedata
 
 from hermes_constants import get_hermes_home
-from hermes_state import SessionDB
+
+if __package__:
+    from . import pins_storage as storage
+else:
+    import pins_storage as storage
 
 STAR = "★"
 LOCAL_SURFACES = {"cli", "tui", "local", "desktop"}
@@ -47,30 +51,32 @@ def database(*, writable: bool = False, home: Path | None = None):
     path = (Path(get_hermes_home()) if home is None else home) / "state.db"
     if not path.is_file():
         raise PinsError("No sessions yet. Send a message in Hermes, then use /pin.")
-    with SessionDB(db_path=path, read_only=not writable) as db:
-        if not hasattr(db, "set_session_pinned"):
-            raise PinsError("This Hermes build lacks session pins. Update Hermes first.")
+    with ExitStack() as stack:
+        try:
+            db = stack.enter_context(storage.open_sessions(path.parent, writable=writable))
+        except storage.StorageUnsupported as exc:
+            raise PinsError(str(exc)) from None
         yield db
 
 
-def stored_rows(db: SessionDB) -> list[dict]:
+def stored_rows(db) -> list[dict]:
     # Selector uniqueness includes all stored rows, not the visible picker's
     # page or projected lineages.
-    return db.list_sessions_rich(
+    return db.list(
         limit=-1, include_children=True, project_compression_tips=False,
         include_archived=True, include_hidden=True, include_subagents=True,
         compact_rows=True,
     )
 
 
-def resolve_selector(db: SessionDB, value: str) -> tuple[str, bool]:
+def resolve_selector(db, value: str) -> tuple[str, bool]:
     """Return the exact key and whether it was selected by title."""
-    if db.get_session(value) is not None:
+    if db.get(value) is not None:
         return value, False
 
     # Native resume prefers newer numbered titles. The exact-title API also
     # returns only one row, so use it as a hit probe, not a uniqueness check.
-    if db.get_session_by_title(value) is not None:
+    if db.get_by_title(value) is not None:
         matches = [row["id"] for row in stored_rows(db) if row.get("title") == value]
         if len(matches) > 1:
             raise PinsError("That title is ambiguous in this profile. Use the full session ID.")
@@ -96,21 +102,21 @@ def set_pin(value: str, pinned: bool, *, exact: bool = False, home: Path | None 
     with database(home=home) as db:
         if exact:
             # Current/picker IDs never fall back to a title or prefix match.
-            if db.get_session(value) is None:
+            if db.get(value) is None:
                 raise PinsError(missing)
             sid, by_title = value, False
         else:
             sid, by_title = resolve_selector(db, value)
     with database(writable=True, home=home) as db:
         # Recheck only the selected key. Never re-resolve a disappearing target.
-        row = db.get_session(sid)
+        row = db.get(sid)
         if row is None:
             raise PinsError(missing)
         if by_title and row.get("title") != value:
             raise PinsError("That title changed during lookup. Retry or use the full session ID.")
-        if not db.set_session_pinned(sid, pinned):
+        if not db.set_pinned(sid, pinned):
             raise PinsError("Hermes could not update that session's pin. Refresh and try again.")
-        updated = db.get_session(sid)
+        updated = db.get(sid)
         if updated is None or bool(updated.get("pinned")) != pinned:
             raise PinsError("Hermes did not confirm the pin change. Try again.")
         return updated
@@ -120,7 +126,7 @@ def session_rows(*, recent: bool = False, home: Path | None = None) -> list[dict
     with database(home=home) as db:
         # Back-fill pins eligible under native visibility filters before UI paging.
         # Core projects compression tips.
-        rows = db.list_sessions_rich(
+        rows = db.list(
             limit=40 if recent else 1, include_pinned=True, order_by_last_active=True,
         )
     by_id = {row["id"]: row for row in rows if recent or row.get("pinned")}
@@ -189,7 +195,7 @@ def pin_status(session_id: str) -> str:
         raise PinsError("No current session yet. Send a message first, then use /pin status.")
     home = Path(get_hermes_home())
     with database(home=home) as db:
-        row = db.get_session(session_id)
+        row = db.get(session_id)
     if row is None:
         raise PinsError("That current session no longer exists in this profile. Refresh and try again.")
     if row.get("pinned"):

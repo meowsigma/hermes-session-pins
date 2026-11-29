@@ -92,7 +92,7 @@ export function qualifyInventory(command, home, profile, { run = execFile, entri
   const root = command[1][5];
   let key;
   try {
-    key = JSON.stringify([home, command, ...['install-stamp.json', 'pyproject.toml', 'hermes_state.py', 'hermes_cli/__init__.py'].map(file => {
+    key = JSON.stringify([home, command, ...['install-stamp.json', 'pyproject.toml', 'persistence_assembly.py', 'hermes_state.py', 'hermes_cli/__init__.py'].map(file => {
       const s = statSync(resolve(root, file), { bigint: true, throwIfNoEntry: false });
       return s ? [s.dev, s.ino, s.size, s.mtimeNs, s.ctimeNs].join(':') : null;
     })]);

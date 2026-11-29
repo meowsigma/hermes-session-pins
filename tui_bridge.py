@@ -19,7 +19,7 @@ def inventory(home: Path) -> dict:
     """
     home = home.absolute()
     with pins.database(home=home) as db:
-        rows = db.list_sessions_rich(limit=-1, include_pinned=True, order_by_last_active=True, compact_rows=True)
+        rows = db.list(limit=-1, include_pinned=True, order_by_last_active=True, compact_rows=True)
     seen = set()
     result = []
     for row in rows:

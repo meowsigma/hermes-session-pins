@@ -26,7 +26,7 @@ def main() -> int:
         return 1
     if (Path("/etc/hermes").exists() or os.environ.get("HERMES_MANAGED_DIR")
             or packages.name != "site-packages" or packages.parent.name != f"python{sys.version_info.major}.{sys.version_info.minor}"
-            or not packages.is_dir() or not (root / "hermes_state.py").is_file()):
+            or not packages.is_dir() or not (root / "hermes_cli").is_dir()):
         return UNSUPPORTED
     sys.path[:0] = [str(root.resolve()), str(packages.resolve())]
     try:

@@ -7,14 +7,14 @@ import sys
 import tempfile
 import unittest
 
-import hermes_state
-from hermes_state import SessionDB
+import hermes_cli
+from tests.hermes_store import SessionDB
 import tui_bridge
 
 
 class InventoryHelperTests(unittest.TestCase):
     def test_real_helper_preserves_projection_and_refuses_other_authority(self):
-        root = Path(hermes_state.__file__).resolve().parent
+        root = Path(hermes_cli.__file__).resolve().parent.parent
         paths = os.environ.get("PYTHONPATH", "").split(os.pathsep)
         if (sys.platform != "linux" or len(paths) != 2 or Path(paths[0]).resolve() != root
                 or Path("/etc/hermes").exists()):

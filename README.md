@@ -125,6 +125,11 @@ messages. Messaging-platform chats cannot enumerate or modify local pins
 through this plugin. IDs are preserved exactly; unsafe copyable commands and
 homes that cannot round-trip safely are refused.
 
+Storage access goes through Hermes's public storage interface
+(`persistence_assembly`), with a fallback to the legacy `SessionDB` on older
+Hermes. If a future Hermes drops something the plugin needs, commands say
+exactly what is missing; update the plugin or open an issue.
+
 ## Update or remove
 
 ```sh

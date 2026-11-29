@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from hermes_state import SessionDB
+from tests.hermes_store import SessionDB
 import session_pins as pins
 
 

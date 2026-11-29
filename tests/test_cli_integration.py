@@ -8,7 +8,7 @@ import tempfile
 import time
 import unittest
 
-from hermes_state import SessionDB
+from tests.hermes_store import SessionDB
 
 
 @unittest.skipUnless(os.name == "posix" and shutil.which("hermes"), "needs a local POSIX Hermes CLI")
@@ -22,7 +22,7 @@ class CLIIntegrationTests(unittest.TestCase):
         source = Path(__file__).resolve().parents[1]
         target = cls.home / "plugins" / "session-pins"
         target.mkdir(parents=True)
-        for filename in ("plugin.yaml", "__init__.py", "session_pins.py", "picker_style.py"):
+        for filename in ("plugin.yaml", "__init__.py", "session_pins.py", "pins_storage.py", "picker_style.py"):
             shutil.copy2(source / filename, target / filename)
         enabled = subprocess.run([cls.hermes, "plugins", "enable", "session-pins"], env=cls.env, capture_output=True, text=True, timeout=35)
         if enabled.returncode:

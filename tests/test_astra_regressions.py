@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 import unittest
 
-from hermes_state import SessionDB
+from tests.hermes_store import SessionDB
 
 
 @unittest.skipUnless(os.name == "posix" and shutil.which("hermes"), "needs a local POSIX Hermes CLI")
@@ -21,7 +21,7 @@ class ShellHandoffTests(unittest.TestCase):
             target = work / "plugins" / "session-pins"
             target.mkdir(parents=True)
             source = Path(__file__).resolve().parents[1]
-            for name in ("plugin.yaml", "__init__.py", "session_pins.py", "picker_style.py"):
+            for name in ("plugin.yaml", "__init__.py", "session_pins.py", "pins_storage.py", "picker_style.py"):
                 shutil.copy2(source / name, target / name)
             sid = "shared chat's ID"
             for home, title in ((default, "Default chat"), (work, "Work chat")):

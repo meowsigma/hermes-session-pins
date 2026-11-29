@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Fix "This Hermes build lacks session pins" on current Hermes. Hermes moved
+  session storage behind its public storage interface (`persistence_assembly`)
+  and reduced `hermes_state.SessionDB` to a compatibility stand-in without pin
+  methods. Session Pins now uses the storage interface and falls back to the
+  legacy `SessionDB` only on older Hermes builds, so it never relies on the
+  stand-in that is removed in Hermes v0.27.
+- All Hermes storage access lives in one adapter (`pins_storage.py`). It detects
+  capabilities by feature, not version, and a missing capability is reported by
+  name ("missing store.sessions.set_pinned") instead of asking you to update an
+  already-current Hermes. A renamed listing filter fails loudly rather than
+  silently listing the wrong chats.
+- The fast in-chat inventory no longer requires Hermes to ship `hermes_state.py`.
 - Reopening bare `/pins` remembers the tab and selected session within the
   current widget registration, while clearing the search. Widget reload or
   Hermes restart resets that memory; no new state files are written.

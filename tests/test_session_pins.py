@@ -12,7 +12,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from hermes_state import SessionDB
+from tests.hermes_store import SessionDB
 from prompt_toolkit import Application
 from prompt_toolkit.application import create_app_session
 from prompt_toolkit.input import create_pipe_input
